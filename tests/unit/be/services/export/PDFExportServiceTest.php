@@ -179,7 +179,7 @@ class PDFExportServiceTest extends TestCase {
      * 10. If custom fields exist AND _includePipelineCustomFields: should add Ln(5) and loop through custom fields
      * 11. For custom fields: should use value if set, else default_value, else 'Not set'
      * 12. Should call addField() for each custom field
-     * 13. Should output PDF: Output('I', "{$this->_fileName}.pdf") - 'I' means inline display
+     * 13. Should output PDF via outputPdf(): Output('S') plus our own application/pdf inline headers, since tFPDF skips them when PHP_SAPI is 'cli' (WordPress Playground)
      * 
      * Dependencies:
      * - TFPDF library

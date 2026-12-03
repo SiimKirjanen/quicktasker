@@ -26,6 +26,7 @@
     "wp-env:stop": "wp-env stop",
     "wp-env:reset": "wp-env reset",
     "wp-env:cli": "wp-env run cli",
+    "playground": "wp-playground-cli server --auto-mount --login --php=8.2 --wp=latest",
     "build:emails": "mjml php/templates/email/mjml/*.mjml -o php/templates/email",
     "prepare": "husky"
   },
@@ -43,6 +44,7 @@
     "@types/node": "20.19.39",
     "@wordpress/env": "11.13.0",
     "@wordpress/scripts": "32.6.0",
+    "@wp-playground/cli": "3.1.49",
     "concurrently": "8.2.2",
     "eslint": "9.39.4",
     "eslint-plugin-prettier": "5.2.1",

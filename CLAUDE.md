@@ -60,6 +60,12 @@ npm run wp-env:stop
 npm run wp-env:reset
 ```
 
+### WordPress Playground
+```bash
+npm run playground     # in-memory Playground on http://127.0.0.1:9400, plugin mounted from this folder, logged in as admin
+```
+Runs PHP as WebAssembly like the plugin directory Live Preview, so use it to reproduce Playground-only bugs. Run `npm run build` first. Data is not kept between runs.
+
 ## Architecture
 
 QuickTasker is a WordPress kanban-board plugin with two separate React apps and a PHP REST API backend.

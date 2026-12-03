@@ -44,6 +44,15 @@ composer install
 npm run start
 ```
 
+### Option 3 — WordPress Playground
+Uses the WordPress Playground CLI to run WordPress with PHP compiled to WebAssembly, the same runtime as the plugin directory Live Preview. No Docker needed. Useful for reproducing Playground-only issues.
+
+```bash
+npm ci
+npm run build
+npm run playground     # starts WordPress at http://127.0.0.1:9400, logged in as admin
+```
+
 ## Build
 
 ```bash
