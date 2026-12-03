@@ -3,8 +3,8 @@ Donate link: https://www.paypal.com/donate/?hosted_button_id=QEU9KGTX4NZHN
 Tags: task manager, task management, project management, task board, kanban board
 Requires at least: 5.3
 Requires PHP: 7.2.28
-Tested up to: 7.0
-Stable tag: 1.61.0
+Tested up to: 7.1
+Stable tag: 1.61.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,6 +61,9 @@ QuickTasker is an open source kanban-style task management plugin for WordPress.
 
 
 == Changelog ==
+
+= 1.61.1 =
+* Fixed exporting tasks as PDF in some setups.
 
 = 1.61.0 =
 * Choose which boards each QuickTasker user can access. Existing QuickTasker users see no tasks until an administrator adds them to boards on the User management page.

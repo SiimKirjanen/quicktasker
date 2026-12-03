@@ -23,7 +23,21 @@ if (!class_exists('WPQT\Export\PDFExportService')) {
 
         private function setUpPdf()
         {
-            $this->_pdf = new \TFPDF();
+            $this->_pdf = new class () extends \TFPDF {
+                public function AddFont($family, $style = '', $file = '', $uni = false)
+                {
+                    parent::AddFont($family, $style, $file, $uni);
+
+                    // tFPDF caches the absolute font path, which breaks when the plugin folder moves (e.g. wp-env vs Playground).
+                    $style = strtoupper($style);
+                    $fontKey = strtolower($family) . ('IB' === $style ? 'BI' : $style);
+                    if ($uni && isset($this->fonts[$fontKey])) {
+                        $path = $this->fontpath . 'unifont/' . basename($this->fonts[$fontKey]['ttffile']);
+                        $this->fonts[$fontKey]['ttffile'] = $path;
+                        $this->FontFiles[$fontKey]['ttffile'] = $path;
+                    }
+                }
+            };
             $this->_pdf->SetTitle($this->_pipeline->name);
             $this->_pdf->SetAuthor('QuickTasker WordPress');
             $this->_pdf->AddFont('DejaVu', '', 'DejaVuSans.ttf', true);
@@ -88,7 +102,32 @@ if (!class_exists('WPQT\Export\PDFExportService')) {
                     }
                 }
             }
-            $this->_pdf->Output('I', "{$this->_fileName}.pdf");
+            $this->outputPdf();
+        }
+
+        /**
+         * Sends the PDF to the browser.
+         * tFPDF skips the headers when PHP_SAPI is 'cli', which WordPress Playground reports, so we send them ourselves.
+         */
+        private function outputPdf()
+        {
+            $content = $this->_pdf->Output('S');
+
+            if (headers_sent($file, $line)) {
+                throw new \Exception("Headers already sent, can't send PDF file (output started at {$file}:{$line})");
+            }
+            if (ob_get_length()) {
+                ob_clean();
+            }
+
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: inline; filename="' . $this->_fileName . '.pdf"');
+            header('Cache-Control: private, max-age=0, must-revalidate');
+            header('Pragma: public');
+            header('Content-Length: ' . strlen($content));
+
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- binary PDF data, escaping would corrupt output
+            echo $content;
         }
 
         private function setHeaderFont($size = 10)
