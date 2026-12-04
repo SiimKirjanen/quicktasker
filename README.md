@@ -89,6 +89,20 @@ npm run test:api               # run all API tests
 npm run test:api:build         # regenerate the collection after editing the tests
 ```
 
+## Token API docs (OpenAPI)
+Interactive docs for the board API token endpoints (`php/api/token-api.php`), for local development only. They are not part of the plugin release.
+
+```bash
+npm run api-docs               # Swagger UI on http://localhost:8890
+```
+
+1. Start wp-env (`npm run wp-env:start`).
+2. In WordPress admin, open a board's *API tokens* page and create a token with the permissions you want to try.
+3. Run `npm run api-docs`, open http://localhost:8890, click **Authorize** and paste the token.
+4. Open an endpoint and click **Execute**. Requests change real data on that board.
+
+The spec is `api-docs/openapi.yaml`. Keep it in step with `token-api.php`: on start, the script lists any route or permission that differs between them. To try another site, change the site URL in the Servers box. Use `API_DOCS_PORT` to change the port.
+
 ## Code quality
 
 ```bash

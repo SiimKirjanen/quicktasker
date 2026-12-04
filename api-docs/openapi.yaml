@@ -1,0 +1,871 @@
+openapi: 3.0.3
+info:
+  title: QuickTasker Token API
+  version: 1.0.0
+  description: |
+    REST API for working with one QuickTasker board from outside WordPress.
+
+    **Getting a token.** In WordPress admin open a board, go to *API tokens*
+    (`#/board/{id}/api-tokens`) and create a token. Tick only the permissions
+    you need: every endpoint below lists the one it requires. The full token is
+    shown once, when it is created. Paste it into **Authorize** above.
+
+    **Scope.** A token belongs to exactly one board. There is no board ID in
+    the URLs: every request works on the token's board, and stages or tasks
+    from other boards answer 404.
+
+    **The token stops working** when the user who created it loses access to
+    the board or the permission to manage settings. Delete endpoints also stop
+    working when that user loses the permission to delete.
+
+    **Values.** IDs, orders and flags are returned as strings, the way the
+    database stores them (`"33"`, `"0"`, `"1"`). Dates are UTC, formatted
+    `YYYY-MM-DD HH:MM:SS`.
+
+    **Two error formats.** Authentication and parameter validation errors come
+    from WordPress (`WpError`). Errors raised by the endpoint itself use the
+    QuickTasker envelope (`ErrorResponse`).
+
+    **Side effects.** Requests change real data, write board logs (when API
+    token logs are enabled for the board) and can run the board's automations
+    and webhooks.
+servers:
+  - url: '{siteUrl}/wp-json/wpqt/v1'
+    description: WordPress site
+    variables:
+      siteUrl:
+        default: http://localhost:8889
+        description: Site URL without a trailing slash. The default is wp-env.
+security:
+  - bearerAuth: []
+tags:
+  - name: Board
+  - name: Stages
+  - name: Tasks
+
+paths:
+  /token/board:
+    get:
+      tags: [Board]
+      summary: Get the board
+      operationId: getBoard
+      x-token-permission: get_pipeline
+      description: 'Requires token permission: `get_pipeline`.'
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags: [Board]
+      summary: Update the board
+      operationId: updateBoard
+      x-token-permission: patch_pipeline
+      description: |
+        Requires token permission: `patch_pipeline`.
+
+        Send only the fields to change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+            example:
+              name: Marketing
+              description: Campaign work for Q1
+      responses:
+        '200':
+          description: The updated board.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /token/board/stages:
+    get:
+      tags: [Stages]
+      summary: List the board's stages
+      operationId: listStages
+      x-token-permission: get_pipeline_stages
+      description: |
+        Requires token permission: `get_pipeline_stages`.
+
+        Stages are returned in board order (`stage_order`).
+      responses:
+        '200':
+          description: The stages.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      stages:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Stage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags: [Stages]
+      summary: Create a stage
+      operationId: createStage
+      x-token-permission: post_pipeline_stages
+      description: |
+        Requires token permission: `post_pipeline_stages`.
+
+        The new stage is added after the last stage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+            example:
+              name: Review
+              description: Waiting for approval
+      responses:
+        '201':
+          description: The created stage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /token/board/stages/{stage_id}:
+    parameters:
+      - $ref: '#/components/parameters/StageId'
+    patch:
+      tags: [Stages]
+      summary: Update a stage
+      operationId: updateStage
+      x-token-permission: patch_pipeline_stages
+      description: |
+        Requires token permission: `patch_pipeline_stages`.
+
+        Send at least one of `name` and `description`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+            example:
+              name: In progress
+      responses:
+        '200':
+          description: The updated stage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags: [Stages]
+      summary: Delete a stage
+      operationId: deleteStage
+      x-token-permission: delete_pipeline_stages
+      description: |
+        Requires token permission: `delete_pipeline_stages`.
+
+        Only an empty stage can be deleted. Delete or move its tasks first.
+      responses:
+        '200':
+          $ref: '#/components/responses/EmptySuccess'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The stage still has tasks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                data:
+                  message: Cannot delete stage. It has associated tasks that need to be deleted or relocated first.
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /token/board/tasks:
+    get:
+      tags: [Tasks]
+      summary: List the board's tasks
+      operationId: listTasks
+      x-token-permission: get_pipeline_tasks
+      description: |
+        Requires token permission: `get_pipeline_tasks`.
+
+        Returns every task on the board that is not archived.
+      responses:
+        '200':
+          description: The tasks.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      tasks:
+                        type: array
+                        items:
+                          allOf:
+                            - $ref: '#/components/schemas/Task'
+                            - type: object
+                              properties:
+                                pipeline_name:
+                                  type: string
+                                  description: Name of the board.
+                                  example: Marketing
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags: [Tasks]
+      summary: Create a task
+      operationId: createTask
+      x-token-permission: post_pipeline_tasks
+      description: |
+        Requires token permission: `post_pipeline_tasks`.
+
+        The task is added to the end of the stage. Runs the board's
+        "task created" automations and webhooks.
+
+        Answers 200, not 201.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, stage_id]
+              properties:
+                name:
+                  type: string
+                stage_id:
+                  type: integer
+                  description: Stage to add the task to. Must be on the token's board.
+                description:
+                  type: string
+                task_focus_color:
+                  $ref: '#/components/schemas/Color'
+            example:
+              name: Write the newsletter
+              stage_id: 1
+              description: Due before Friday
+              task_focus_color: '#3b82f6'
+      responses:
+        '200':
+          description: The created task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /token/board/tasks/{task_id}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    patch:
+      tags: [Tasks]
+      summary: Update a task
+      operationId: updateTask
+      x-token-permission: patch_pipeline_tasks
+      description: |
+        Requires token permission: `patch_pipeline_tasks`.
+
+        Send only the fields to change. To move a task use
+        `PATCH /token/board/tasks/{task_id}/order`, and to complete it use
+        `PATCH /token/board/tasks/{task_id}/done`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                task_focus_color:
+                  $ref: '#/components/schemas/Color'
+                due_date:
+                  type: string
+                  description: UTC, `YYYY-MM-DD HH:MM:SS` (a `T` between date and time also works).
+                  pattern: '^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$'
+                  example: '2026-12-31 12:00:00'
+            example:
+              name: Write the newsletter
+              due_date: '2026-12-31 12:00:00'
+      responses:
+        '200':
+          description: The updated task, with the QuickTaskers assigned to it.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      task:
+                        allOf:
+                          - $ref: '#/components/schemas/Task'
+                          - type: object
+                            properties:
+                              assigned_users:
+                                type: array
+                                description: QuickTaskers assigned to the task.
+                                items:
+                                  type: object
+                                  additionalProperties: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags: [Tasks]
+      summary: Delete a task
+      operationId: deleteTask
+      x-token-permission: delete_pipeline_tasks
+      description: |
+        Requires token permission: `delete_pipeline_tasks`.
+
+        Deletes the task permanently. Runs the board's "task deleted"
+        automations and webhooks.
+      responses:
+        '200':
+          $ref: '#/components/responses/EmptySuccess'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /token/board/tasks/{task_id}/order:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    patch:
+      tags: [Tasks]
+      summary: Move a task
+      operationId: moveTask
+      x-token-permission: patch_pipeline_tasks
+      description: |
+        Requires token permission: `patch_pipeline_tasks`.
+
+        Moves the task to position `task_order` (0 is the top) in `stage_id`,
+        or in its current stage when `stage_id` is left out. The highest
+        allowed position is the number of tasks already in the target stage.
+
+        Moving to another stage runs the board's "stage changed" webhooks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_order]
+              properties:
+                task_order:
+                  type: integer
+                  minimum: 0
+                stage_id:
+                  type: integer
+                  description: Stage to move the task to. Must be on the token's board.
+            example:
+              task_order: 0
+              stage_id: 2
+      responses:
+        '200':
+          description: The moved task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /token/board/tasks/{task_id}/done:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    patch:
+      tags: [Tasks]
+      summary: Mark a task done or not done
+      operationId: setTaskDone
+      x-token-permission: patch_pipeline_tasks
+      description: |
+        Requires token permission: `patch_pipeline_tasks`.
+
+        Runs the board's "task done" or "task not done" automations and
+        webhooks. When the board only allows completing tasks in its last
+        stage, tasks in other stages answer 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_done]
+              properties:
+                is_done:
+                  type: boolean
+            example:
+              is_done: true
+      responses:
+        '200':
+          description: The updated task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            The token is not allowed to make this request (`WpError`), or the
+            board only allows completing tasks in its last stage
+            (`ErrorResponse`).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/WpError'
+                  - $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                lastStageOnly:
+                  summary: Board setting
+                  value:
+                    success: false
+                    data:
+                      message: Tasks can only be marked as done in the last stage according to board settings
+                insufficientPermissions:
+                  summary: Missing permission
+                  value:
+                    code: insufficient_permissions
+                    message: The token does not have the required permissions.
+                    data:
+                      status: 403
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        The board API token, sent as `Authorization: Bearer <token>`.
+        The `Bearer ` prefix is optional.
+
+  parameters:
+    StageId:
+      name: stage_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    TaskId:
+      name: task_id
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  schemas:
+    NumericString:
+      type: string
+      pattern: '^\d+$'
+    Flag:
+      type: string
+      enum: ['0', '1']
+    DateTime:
+      type: string
+      description: UTC, `YYYY-MM-DD HH:MM:SS`.
+      example: '2026-12-04 16:52:09'
+    Color:
+      type: string
+      nullable: true
+      description: Hex color such as `#3b82f6`, or null for none.
+      example: '#3b82f6'
+
+    Board:
+      type: object
+      properties:
+        id:
+          allOf: [{ $ref: '#/components/schemas/NumericString' }]
+          example: '33'
+        name:
+          type: string
+          example: Marketing
+        description:
+          type: string
+          nullable: true
+          example: Campaign work for Q1
+        is_primary:
+          $ref: '#/components/schemas/Flag'
+        created_at:
+          $ref: '#/components/schemas/DateTime'
+        updated_at:
+          $ref: '#/components/schemas/DateTime'
+
+    Stage:
+      type: object
+      properties:
+        id:
+          allOf: [{ $ref: '#/components/schemas/NumericString' }]
+          example: '46'
+        pipeline_id:
+          allOf: [{ $ref: '#/components/schemas/NumericString' }]
+          description: ID of the board.
+          example: '33'
+        name:
+          type: string
+          example: To do
+        description:
+          type: string
+          nullable: true
+          example: ''
+        stage_order:
+          allOf: [{ $ref: '#/components/schemas/NumericString' }]
+          description: Position on the board, 0 is the first stage.
+          example: '0'
+        created_at:
+          $ref: '#/components/schemas/DateTime'
+        updated_at:
+          $ref: '#/components/schemas/DateTime'
+
+    Task:
+      type: object
+      properties:
+        id:
+          allOf: [{ $ref: '#/components/schemas/NumericString' }]
+          example: '90'
+        pipeline_id:
+          allOf: [{ $ref: '#/components/schemas/NumericString' }]
+          description: ID of the board.
+          example: '33'
+        stage_id:
+          allOf: [{ $ref: '#/components/schemas/NumericString' }]
+          example: '46'
+        task_order:
+          allOf: [{ $ref: '#/components/schemas/NumericString' }]
+          description: Position in the stage, 0 is the top.
+          example: '0'
+        name:
+          type: string
+          example: Write the newsletter
+        description:
+          type: string
+          nullable: true
+          example: Due before Friday
+        task_hash:
+          type: string
+          description: Public identifier used in the QuickTasker user page.
+          example: 2e1da53dfd22207b
+        task_focus_color:
+          $ref: '#/components/schemas/Color'
+        is_done:
+          $ref: '#/components/schemas/Flag'
+        is_archived:
+          $ref: '#/components/schemas/Flag'
+        free_for_all:
+          allOf: [{ $ref: '#/components/schemas/Flag' }]
+          description: '"1" when any QuickTasker can take the task.'
+        is_public_submission:
+          $ref: '#/components/schemas/Flag'
+        due_date:
+          allOf: [{ $ref: '#/components/schemas/DateTime' }]
+          nullable: true
+        task_completed_at:
+          allOf: [{ $ref: '#/components/schemas/DateTime' }]
+          nullable: true
+        created_by_id:
+          type: string
+          nullable: true
+          description: Creator's ID, null for tasks not created in the user page.
+        created_by_type:
+          type: string
+          nullable: true
+        created_at:
+          $ref: '#/components/schemas/DateTime'
+        updated_at:
+          $ref: '#/components/schemas/DateTime'
+
+    BoardResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            board:
+              $ref: '#/components/schemas/Board'
+    StageResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            stage:
+              $ref: '#/components/schemas/Stage'
+    TaskResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            task:
+              $ref: '#/components/schemas/Task'
+
+    ErrorResponse:
+      type: object
+      description: Error returned by the endpoint itself.
+      properties:
+        success:
+          type: boolean
+          example: false
+        data:
+          type: object
+          properties:
+            message:
+              type: string
+    WpError:
+      type: object
+      description: Error returned by WordPress, for authentication and parameter validation.
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            status:
+              type: integer
+            params:
+              description: The parameters that failed validation.
+
+  responses:
+    EmptySuccess:
+      description: Done.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: true
+              data:
+                type: array
+                maxItems: 0
+          example:
+            success: true
+            data: []
+    BadRequest:
+      description: |
+        A parameter is missing or invalid (`WpError`), or the request is not
+        valid for the current data (`ErrorResponse`), such as a `task_order`
+        past the end of the stage.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/WpError'
+              - $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            missingParam:
+              summary: Missing parameter
+              value:
+                code: rest_missing_callback_param
+                message: 'Missing parameter(s): name'
+                data:
+                  status: 400
+                  params: [name]
+            invalidParam:
+              summary: Invalid parameter
+              value:
+                code: rest_invalid_param
+                message: 'Invalid parameter(s): task_focus_color'
+                data:
+                  status: 400
+                  params:
+                    task_focus_color: Invalid parameter.
+            invalidOrder:
+              summary: Rejected by the endpoint
+              value:
+                success: false
+                data:
+                  message: Invalid task_order. Maximum allowed value is 3
+    Unauthorized:
+      description: The token is missing or unknown.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WpError'
+          examples:
+            missingToken:
+              summary: No token
+              value:
+                code: missing_token
+                message: Authorization token not provided.
+                data:
+                  status: 401
+            invalidToken:
+              summary: Unknown token
+              value:
+                code: invalid_token
+                message: Invalid authorization token.
+                data:
+                  status: 401
+    Forbidden:
+      description: |
+        The token lacks the permission this endpoint needs
+        (`insufficient_permissions`), or the user who created it lost access
+        (`token_creator_no_access`, and `token_creator_cannot_delete` on
+        delete endpoints).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WpError'
+          example:
+            code: insufficient_permissions
+            message: The token does not have the required permissions.
+            data:
+              status: 403
+    NotFound:
+      description: The board, stage or task does not exist or belongs to another board.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            data:
+              message: Task not found for the provided token
+    ServerError:
+      description: Unexpected error. The details are written to the PHP error log.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            data:
+              message: A system error occurred while creating the task
