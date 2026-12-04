@@ -62,8 +62,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/ServerError'
     patch:
@@ -74,7 +72,8 @@ paths:
       description: |
         Requires token permission: `patch_pipeline`.
 
-        Send only the fields to change.
+        Send only the fields to change. Board names are unique: a name that
+        another board already uses answers 500.
       requestBody:
         required: true
         content:
@@ -375,7 +374,10 @@ paths:
                   $ref: '#/components/schemas/Color'
                 due_date:
                   type: string
-                  description: UTC, `YYYY-MM-DD HH:MM:SS` (a `T` between date and time also works).
+                  nullable: true
+                  description: |
+                    UTC, `YYYY-MM-DD HH:MM:SS` (a `T` between date and time
+                    also works). Send `null` to remove the due date.
                   pattern: '^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$'
                   example: '2026-12-31 12:00:00'
             example:
@@ -593,7 +595,9 @@ components:
     Color:
       type: string
       nullable: true
-      description: Hex color such as `#3b82f6`, or null for none.
+      description: |
+        Hex color such as `#3b82f6`. Send `null` to remove the color: the task
+        then returns `task_focus_color` as an empty string.
       example: '#3b82f6'
 
     Board:
@@ -671,7 +675,10 @@ components:
           description: Public identifier used in the QuickTasker user page.
           example: 2e1da53dfd22207b
         task_focus_color:
-          $ref: '#/components/schemas/Color'
+          type: string
+          nullable: true
+          description: Hex color, or null or an empty string when the task has none.
+          example: '#3b82f6'
         is_done:
           $ref: '#/components/schemas/Flag'
         is_archived:
@@ -690,10 +697,17 @@ components:
         created_by_id:
           type: string
           nullable: true
-          description: Creator's ID, null for tasks not created in the user page.
+          description: |
+            ID of the user who created the task, of the type in
+            `created_by_type`. Set for tasks created in WordPress admin, or
+            through a public submission by a logged-in user. Null for tasks
+            created any other way, such as through the token API.
+          example: '1'
         created_by_type:
           type: string
           nullable: true
+          enum: [wp-user, quicktasker, null]
+          example: wp-user
         created_at:
           $ref: '#/components/schemas/DateTime'
         updated_at:
@@ -814,7 +828,7 @@ components:
                 data:
                   message: Invalid task_order. Maximum allowed value is 3
     Unauthorized:
-      description: The token is missing or unknown.
+      description: The token is missing or unknown, or its board was deleted.
       content:
         application/json:
           schema:
@@ -832,6 +846,13 @@ components:
               value:
                 code: invalid_token
                 message: Invalid authorization token.
+                data:
+                  status: 401
+            boardDeleted:
+              summary: Board deleted
+              value:
+                code: invalid_token
+                message: 'Invalid authorization token: associated pipeline not found.'
                 data:
                   status: 401
     Forbidden:
