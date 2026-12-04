@@ -36,6 +36,12 @@ npm run test:api              # assumes wp-env already running
 npm run test:api:build        # regenerate the collection after editing tests
 ```
 
+### Token API docs (OpenAPI)
+```bash
+npm run api-docs              # Swagger UI for php/api/token-api.php on http://localhost:8890 (local only, not shipped)
+```
+The spec is `api-docs/openapi.yaml`. When you add, remove or change a route in `token-api.php`, update the spec too, including each operation's `x-token-permission`. The script prints any route or permission that differs from `token-api.php` when it starts.
+
 ### PHP
 ```bash
 composer test:unit:be                                     # all PHPUnit tests

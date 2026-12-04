@@ -28,6 +28,7 @@ FILES_TO_REMOVE=(
     "composer.lock"
     "composer.json"
     "tests"
+    "api-docs"
     ".php-cs-fixer.php"
     "src"
     "playwright.config.ts"
