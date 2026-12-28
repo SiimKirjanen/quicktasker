@@ -22,6 +22,7 @@
     "test:e2e:codegen:auth": "npm run wp-env:start && playwright codegen http://localhost:8889 --load-storage=playwright/.auth/user.json",
     "test:api:build": "node tests/api/build-collection.js",
     "test:api": "node tests/api/run-api-tests.js",
+    "api-docs": "node api-docs/serve.js",
     "wp-env:start": "wp-env start",
     "wp-env:stop": "wp-env stop",
     "wp-env:reset": "wp-env reset",
@@ -63,7 +64,8 @@
     "ts-loader": "9.5.1",
     "typescript": "5.5.4",
     "typescript-eslint": "8.59.3",
-    "webpack-bundle-analyzer": "4.10.2"
+    "webpack-bundle-analyzer": "4.10.2",
+    "yaml": "2.9.0"
   },
   "dependencies": {
     "@headlessui/react": "2.1.2",
